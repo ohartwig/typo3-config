@@ -292,6 +292,23 @@ The lock's read timeout has to outlast its blocking wait: the strategy waits
 with `BLPOP` for up to its ttl (10 s). Values of 0, below 0 or not numeric fall
 back to the defaults.
 
+### Extension caches out of the database
+
+Some extensions register their caches with the database backend (`??=` in
+`ext_localconf.php`): `structured_content_schema`, `consent_catalog`,
+`mcp_server`, `content_provenance_asset`, `dpnglossary_termscache` and a few
+more (`Config::EXTENSION_CACHES_KEYVALUE`). Every one of them is written while
+the frontend renders, so the frontend's database account needs write rights
+for them. `autoconfigureCaching()` moves them into valkey: one shared database
+(15) with one key prefix per cache, and the lifetime and groups copied from the
+extension's own registration.
+
+It leaves a cache alone that the project configured with a backend of its own.
+It does nothing at all when the installed `moselwal/keyvalue-store` does not
+honour `keyPrefix` (before `KeyValueBackend::SUPPORTS_KEY_PREFIX`), when the
+per-cache databases already reach 15, or when `KEYVALUE_EXTENSION_CACHES=0`
+(the way back without a release).
+
 ## TYPO3 Version Compatibility
 
 | TYPO3 Version | Status |

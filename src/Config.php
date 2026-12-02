@@ -906,6 +906,121 @@ class Config implements ConfigInterface
     }
 
     /**
+     * Extension caches that register themselves with the database backend
+     * (`??=` or an isset() guard in their ext_localconf.php), moved to the
+     * key-value store. Their lifetime, compression and groups are copied from
+     * the extension's own registration: an entry set here wins over the
+     * extension's, so a missing `groups` would stop a page edit from flushing
+     * the cache.
+     *
+     * Why at all: every one of them is written by the FRONTEND (rendering,
+     * consent catalogue, MCP, glossary). In the database that write needs
+     * INSERT/UPDATE/DELETE for the frontend's account; in valkey it needs
+     * nothing from the database, which is what a read-only frontend account
+     * depends on.
+     *
+     * @var array<string, array{defaultLifetime?: int, compression?: bool, groups?: list<string>}>
+     */
+    private const EXTENSION_CACHES_KEYVALUE = [
+        'business_agent_a2a' => ['defaultLifetime' => 3600, 'compression' => true, 'groups' => ['system']],
+        'business_agent_pro_outbound' => ['defaultLifetime' => 3600, 'groups' => ['system']],
+        'business_agent_pro_webhook' => ['defaultLifetime' => 86400, 'groups' => ['system']],
+        'consent_catalog' => ['defaultLifetime' => 86400, 'groups' => ['pages', 'system']],
+        'content_blocks_collection_rssfeed' => [],
+        'content_provenance_asset' => ['defaultLifetime' => 86400],
+        'dpnglossary_termscache' => [],
+        'fa4t3_api' => [],
+        'koh_poppy' => ['groups' => ['system']],
+        'mcp_server' => ['compression' => true, 'groups' => ['pages', 'system']],
+        'structured_content_schema' => ['defaultLifetime' => 86400, 'groups' => ['pages']],
+    ];
+
+    private const DATABASE_CACHE_BACKEND = 'TYPO3\\CMS\\Core\\Cache\\Backend\\Typo3DatabaseBackend';
+
+    private const SHARED_CACHE_DATABASE = 15;
+
+    /**
+     * The caches of EXTENSION_CACHES_KEYVALUE share ONE database, the last of
+     * valkey's default 16 (15), each under its own key prefix: the per-cache
+     * scheme counts up from 3 and already uses up to 11. A fixed number, not
+     * "the next free one", so a project cache added later does not move the
+     * shared database under running pods. With a prefix the backend's flush()
+     * unlinks only its own keys instead of FLUSHDB.
+     *
+     * Left alone: a cache the project configured with a backend of its own,
+     * and everything when the per-cache scheme already reaches database 15, when the installed
+     * keyvalue-store does not honour keyPrefix (no SUPPORTS_KEY_PREFIX), or
+     * when the environment says KEYVALUE_EXTENSION_CACHES=0 (the way back
+     * without a release).
+     *
+     * @param array<string, mixed> $keyvalueTlsOptions
+     */
+    private function routeExtensionCachesToKeyValue(
+        int $database,
+        string $hostname,
+        int $port,
+        float $connectTimeout,
+        float $readTimeout,
+        array $keyvalueTlsOptions,
+        ?string $keyvaluePassword,
+    ): void {
+        // $database is the next one the per-cache scheme would hand out; once
+        // it reaches the shared one, sharing would collide with a cache that
+        // FLUSHDBs it.
+        if ('0' === trim(self::env('KEYVALUE_EXTENSION_CACHES')) || $database > self::SHARED_CACHE_DATABASE) {
+            return;
+        }
+        // Sharing a database needs the prefix to arrive: keyvalue-store
+        // before SUPPORTS_KEY_PREFIX dropped the option silently, and the
+        // caches would then collide in one unprefixed database.
+        if (!$this->keyValueSupportsKeyPrefix()) {
+            return;
+        }
+        $configurations = &$GLOBALS['TYPO3_CONF_VARS']['SYS']['caching']['cacheConfigurations'];
+        foreach (self::EXTENSION_CACHES_KEYVALUE as $name => $values) {
+            $existing = $configurations[$name] ?? [];
+            $backend = ltrim((string) ($existing['backend'] ?? self::DATABASE_CACHE_BACKEND), '\\');
+            if (self::DATABASE_CACHE_BACKEND !== $backend) {
+                continue;
+            }
+            $options = array_replace([
+                'database' => self::SHARED_CACHE_DATABASE,
+                'keyPrefix' => $name . ':',
+                'hostname' => $hostname,
+                'port' => $port,
+                'persistentConnection' => true,
+                'connectTimeout' => $connectTimeout,
+                'readTimeout' => $readTimeout,
+            ], $keyvalueTlsOptions);
+            foreach (['defaultLifetime', 'compression'] as $key) {
+                if (isset($values[$key])) {
+                    $options[$key] = $values[$key];
+                }
+            }
+            if (!is_null($keyvaluePassword)) {
+                $options['password'] = $keyvaluePassword;
+            }
+            $configurations[$name] = array_replace($existing, [
+                'backend' => KeyValueBackend::class,
+                'options' => $options,
+            ]);
+            if (isset($values['groups'])) {
+                $configurations[$name]['groups'] = $values['groups'];
+            }
+        }
+        unset($configurations);
+    }
+
+    /**
+     * Whether the installed keyvalue-store honours `keyPrefix` (4.10+). A
+     * method rather than an inline defined(), so tests can answer it.
+     */
+    protected function keyValueSupportsKeyPrefix(): bool
+    {
+        return defined(KeyValueBackend::class . '::SUPPORTS_KEY_PREFIX');
+    }
+
+    /**
      * @param array<string, array<string, mixed>> $additionalCachesKeyValue
      * @param array<string, array<string, mixed>> $additionalCachesAPCU
      */
@@ -1066,6 +1181,16 @@ class Config implements ConfigInterface
                     $GLOBALS['TYPO3_CONF_VARS']['SYS']['caching']['cacheConfigurations'][$name]['options']['password'] = $keyvaluePassword;
                 }
             }
+
+            $this->routeExtensionCachesToKeyValue(
+                $redisDatabase,
+                $redisHost,
+                $redisPort,
+                $connectTimeout,
+                $cacheReadTimeout,
+                $keyvalueTlsOptions,
+                $keyvaluePassword,
+            );
         }
 
         if (function_exists('apcu_enabled') && apcu_enabled()) {

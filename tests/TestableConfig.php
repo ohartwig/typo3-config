@@ -9,6 +9,14 @@ use TYPO3\CMS\Core\Information\Typo3Version;
 
 class TestableConfig extends Config
 {
+    /** Answer for keyValueSupportsKeyPrefix(); null asks the installed keyvalue-store. */
+    public static ?bool $keyPrefixSupported = null;
+
+    protected function keyValueSupportsKeyPrefix(): bool
+    {
+        return self::$keyPrefixSupported ?? parent::keyValueSupportsKeyPrefix();
+    }
+
     public static function initializeWithVersion(int $majorVersion): self
     {
         $instance = new self();
