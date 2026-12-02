@@ -1,3 +1,9 @@
+## [5.19.0](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.18.2...v5.19.0) (2026-12-02)
+
+### :sparkles: Features
+
+* **caching:** move the extension caches that use the database into valkey ([8523058](https://git.ole-hartwig.eu/development/moselwal/typo3-config/commit/8523058d7a174ce089520e25236f8d6042d5fbe3))
+
 ## [5.18.2](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.18.1...v5.18.2) (2026-12-02)
 
 ### :bug: Fixes
