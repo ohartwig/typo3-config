@@ -74,7 +74,7 @@ class CacheConfigurationTest extends ConfigTestCase
      * @param list<string> $installed class names class_exists() reports as present
      * @return array<string, array<string, mixed>>
      */
-    private function autoconfigureWith(array $installed, array $env = []): array
+    private function autoconfigureWith(array $installed, array $env = [], bool $keyPrefixSupported = true): array
     {
         // Callable more than once per test: php-mock allows one enabled mock
         // per function, so the previous call's mocks go first.
@@ -91,10 +91,78 @@ class CacheConfigurationTest extends ConfigTestCase
         );
         $this->getFunctionMock('Moselwal', 'is_readable')->expects(self::any())->willReturn(false);
         $this->getFunctionMock('Moselwal', 'function_exists')->expects(self::any())->willReturn(false);
+        TestableConfig::$keyPrefixSupported = $keyPrefixSupported;
 
         TestableConfig::initializeWithVersion(14)->autoconfigureCaching();
 
         return $GLOBALS['TYPO3_CONF_VARS']['SYS']['caching']['cacheConfigurations'] ?? [];
+    }
+
+    public function testExtensionCachesShareOneKeyValueDatabaseUnderTheirOwnPrefix(): void
+    {
+        $caches = $this->autoconfigureWith([
+            'Moselwal\\Typo3ClusterCache\\Infrastructure\\Cache\\Backend\\ClusterFileBackend',
+            'Koh\\FalS3\\Driver\\DriverRuntimeFactory',
+        ]);
+
+        $own = array_filter($caches, static fn (array $c): bool => !isset($c['options']['keyPrefix']));
+        $shared = array_filter($caches, static fn (array $c): bool => isset($c['options']['keyPrefix']));
+        self::assertArrayHasKey('structured_content_schema', $shared);
+        self::assertArrayHasKey('consent_catalog', $shared);
+
+        $sharedDatabases = array_unique(array_map(static fn (array $c): int => $c['options']['database'], $shared));
+        self::assertCount(1, $sharedDatabases, 'the extension caches share one database');
+        $sharedDatabase = reset($sharedDatabases);
+        self::assertSame(15, $sharedDatabase, 'the last default database, fixed');
+        self::assertNotContains(15, array_map(static fn (array $c): int => $c['options']['database'], $own), 'no cache with a database of its own on the shared one');
+
+        $prefixes = array_map(static fn (array $c): string => $c['options']['keyPrefix'], $shared);
+        self::assertSame(count($prefixes), count(array_unique($prefixes)), 'every shared cache has a prefix of its own');
+        foreach ($shared as $name => $cache) {
+            self::assertSame($name . ':', $cache['options']['keyPrefix']);
+            self::assertSame(\Moselwal\KeyValueStore\Cache\Backend\KeyValueBackend::class, $cache['backend']);
+            self::assertSame(1.0, $cache['options']['connectTimeout'], $name);
+        }
+    }
+
+    public function testExtensionCachesKeepTheGroupsAndLifetimeOfTheirExtension(): void
+    {
+        $caches = $this->autoconfigureWith([]);
+
+        self::assertSame(['pages'], $caches['structured_content_schema']['groups']);
+        self::assertSame(86400, $caches['structured_content_schema']['options']['defaultLifetime']);
+        self::assertSame(['pages', 'system'], $caches['consent_catalog']['groups']);
+        self::assertSame(['pages', 'system'], $caches['mcp_server']['groups']);
+        self::assertTrue($caches['mcp_server']['options']['compression']);
+        self::assertArrayNotHasKey('groups', $caches['dpnglossary_termscache'], 'no groups of its own: TYPO3 default "all"');
+    }
+
+    public function testAProjectCacheWithABackendOfItsOwnIsLeftAlone(): void
+    {
+        $GLOBALS['TYPO3_CONF_VARS']['SYS']['caching']['cacheConfigurations']['consent_catalog'] = [
+            'backend' => 'TYPO3\\CMS\\Core\\Cache\\Backend\\NullBackend',
+        ];
+        $caches = $this->autoconfigureWith([]);
+
+        self::assertSame('TYPO3\\CMS\\Core\\Cache\\Backend\\NullBackend', $caches['consent_catalog']['backend']);
+        self::assertArrayNotHasKey('options', $caches['consent_catalog']);
+    }
+
+    public function testWithoutKeyPrefixSupportTheExtensionCachesStayInTheDatabase(): void
+    {
+        $caches = $this->autoconfigureWith([], [], false);
+
+        self::assertArrayNotHasKey('structured_content_schema', $caches);
+        foreach ($caches as $name => $cache) {
+            self::assertArrayNotHasKey('keyPrefix', $cache['options'] ?? [], $name);
+        }
+    }
+
+    public function testTheEnvironmentSwitchesTheExtensionCachesOff(): void
+    {
+        $caches = $this->autoconfigureWith([], ['KEYVALUE_EXTENSION_CACHES' => '0']);
+
+        self::assertArrayNotHasKey('consent_catalog', $caches);
     }
 
     public function testFalS3MetadataCacheGoesToItsOwnKeyValueDatabase(): void
@@ -108,8 +176,9 @@ class CacheConfigurationTest extends ConfigTestCase
         self::assertSame(\Moselwal\KeyValueStore\Cache\Backend\KeyValueBackend::class, $caches['koh_fal_s3_meta']['backend']);
         self::assertSame(86400, $caches['koh_fal_s3_meta']['options']['defaultLifetime']);
 
-        $databases = array_map(static fn (array $c): int => $c['options']['database'], $caches);
-        self::assertSame(count($databases), count(array_unique($databases)), 'every KeyValue cache needs a database of its own');
+        $own = array_filter($caches, static fn (array $c): bool => !isset($c['options']['keyPrefix']));
+        $databases = array_map(static fn (array $c): int => $c['options']['database'], $own);
+        self::assertSame(count($databases), count(array_unique($databases)), 'every KeyValue cache without a key prefix needs a database of its own');
         self::assertGreaterThan($databases['cluster_meta'], $databases['koh_fal_s3_meta'], 'appended last, so no existing cache changes its database');
     }
 
