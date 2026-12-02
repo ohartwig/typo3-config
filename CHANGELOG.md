@@ -1,3 +1,13 @@
+## [5.18.2](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.18.1...v5.18.2) (2026-12-02)
+
+### :bug: Fixes
+
+* **oauth2:** pass the PasswordHashFactory that mfc/oauth2 4.4.1 requires ([ced8815](https://git.ole-hartwig.eu/development/moselwal/typo3-config/commit/ced8815bd9ec1483698e7dee1d2101f4cc14c52d))
+
+### :repeat: Chores
+
+* **deps:** update lefthook hook images ([e6934d0](https://git.ole-hartwig.eu/development/moselwal/typo3-config/commit/e6934d0a16335413708f472f002bf692eddffccc))
+
 ## [5.18.1](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.18.0...v5.18.1) (2026-11-25)
 
 ### :repeat: Chores
