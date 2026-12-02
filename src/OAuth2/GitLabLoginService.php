@@ -18,6 +18,7 @@ use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Authentication\AbstractUserAuthentication;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Crypto\PasswordHashing\PasswordHashFactory;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\QueryHelper;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -92,12 +93,15 @@ final class GitLabLoginService extends OAuth2LoginService
         ?ExtensionConfiguration $extensionConfiguration = null,
         ?ConnectionPool $connectionPool = null,
         ?EventDispatcherInterface $eventDispatcher = null,
+        ?PasswordHashFactory $passwordHashFactory = null,
     ) {
+        // mfc/oauth2 4.4.1 (security release) added the PasswordHashFactory.
         parent::__construct(
             $responseFactory ?? GeneralUtility::makeInstance(ResponseFactoryInterface::class),
             $extensionConfiguration ?? GeneralUtility::makeInstance(ExtensionConfiguration::class),
             $connectionPool ?? GeneralUtility::makeInstance(ConnectionPool::class),
             $eventDispatcher ?? GeneralUtility::makeInstance(EventDispatcherInterface::class),
+            $passwordHashFactory ?? GeneralUtility::makeInstance(PasswordHashFactory::class),
         );
     }
 

@@ -29,6 +29,7 @@ use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Crypto\PasswordHashing\BcryptPasswordHash;
+use TYPO3\CMS\Core\Crypto\PasswordHashing\PasswordHashFactory;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\DriverMiddlewareService;
@@ -317,7 +318,8 @@ class GitLabLoginServiceTest extends ConfigTestCase
             new ResponseFactory(),
             $extensionConfiguration,
             new ConnectionPool(),
-            $this->eventDispatcher()
+            $this->eventDispatcher(),
+            new PasswordHashFactory(),
         );
         $service->setLogger(new NullLogger());
         $this->registerResourceServer([]);
