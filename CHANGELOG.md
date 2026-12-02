@@ -1,3 +1,9 @@
+## [5.19.1](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.19.0...v5.19.1) (2026-12-02)
+
+### :repeat: Chores
+
+* **deps:** update dependency mfc/oauth2 to ^4.4.2 ([182ae8e](https://git.ole-hartwig.eu/development/moselwal/typo3-config/commit/182ae8e26a7ec297a7acbd0c98a939455ba6767c))
+
 ## [5.19.0](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.18.2...v5.19.0) (2026-12-02)
 
 ### :sparkles: Features
