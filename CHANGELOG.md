@@ -1,3 +1,10 @@
+## [5.19.2](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.19.1...v5.19.2) (2026-12-11)
+
+### :repeat: Chores
+
+* **deps:** update dependency php-mock/php-mock-phpunit to ^2.17.0 ([9a1f337](https://git.ole-hartwig.eu/development/moselwal/typo3-config/commit/9a1f337dadd056bd2654e80ec96b96f2ec75f27c))
+* **deps:** update lefthook hook images ([259019d](https://git.ole-hartwig.eu/development/moselwal/typo3-config/commit/259019df4a58cc7830b5576ce946c9a34749e603))
+
 ## [5.19.1](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.19.0...v5.19.1) (2026-12-02)
 
 ### :repeat: Chores
