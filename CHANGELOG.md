@@ -1,3 +1,13 @@
+## [5.19.3](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.19.2...v5.19.3) (2026-12-14)
+
+### :bug: Fixes
+
+* **deps:** update dependency composer/installers to ^2.4.0 [security] ([5bd28a9](https://git.ole-hartwig.eu/development/moselwal/typo3-config/commit/5bd28a9fbc504caac5bdc1c2908861a3827d2d4e))
+
+### :repeat: Chores
+
+* **deps:** update lefthook hook images ([6da4c37](https://git.ole-hartwig.eu/development/moselwal/typo3-config/commit/6da4c372f4ee00f362aebc4b71d6bd1582e3ef3e))
+
 ## [5.19.2](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.19.1...v5.19.2) (2026-12-11)
 
 ### :repeat: Chores
