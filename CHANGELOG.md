@@ -1,3 +1,9 @@
+## [5.19.4](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.19.3...v5.19.4) (2026-12-16)
+
+### :bug: Fixes
+
+* **session:** sessionLifetime follows the TYPO3 session timeout ([f11ac44](https://git.ole-hartwig.eu/development/moselwal/typo3-config/commit/f11ac44fe957cad16da2676fd6083dc85b93a7f6))
+
 ## [5.19.3](https://git.ole-hartwig.eu/development/moselwal/typo3-config/compare/v5.19.2...v5.19.3) (2026-12-14)
 
 ### :bug: Fixes
