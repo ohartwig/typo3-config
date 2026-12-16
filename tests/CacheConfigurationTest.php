@@ -228,6 +228,27 @@ class CacheConfigurationTest extends ConfigTestCase
         self::assertGreaterThan($options['ttl'], $options['readTimeout'], 'BLPOP blocks for the ttl');
     }
 
+    public function testSessionsLiveAsLongAsTheTimeoutTypo3Checks(): void
+    {
+        $GLOBALS['TYPO3_CONF_VARS']['BE'] = ['sessionTimeout' => 3600];
+        $GLOBALS['TYPO3_CONF_VARS']['FE'] = ['sessionTimeout' => 6000, 'lifetime' => 86400];
+        $this->autoconfigureWith([]);
+        $session = $GLOBALS['TYPO3_CONF_VARS']['SYS']['session'];
+
+        self::assertSame(3600, $session['BE']['options']['sessionLifetime']);
+        self::assertSame(86400, $session['FE']['options']['sessionLifetime'], 'at least the cookie lifetime, as UserSessionManager');
+    }
+
+    public function testSessionsFallBackToCoreTimeoutsWhenUnset(): void
+    {
+        unset($GLOBALS['TYPO3_CONF_VARS']['BE'], $GLOBALS['TYPO3_CONF_VARS']['FE']);
+        $this->autoconfigureWith([]);
+        $session = $GLOBALS['TYPO3_CONF_VARS']['SYS']['session'];
+
+        self::assertSame(28800, $session['BE']['options']['sessionLifetime']);
+        self::assertSame(6000, $session['FE']['options']['sessionLifetime']);
+    }
+
     public function testFalS3MetadataCacheIsAbsentWithoutTheDriver(): void
     {
         self::assertArrayNotHasKey('koh_fal_s3_meta', $this->autoconfigureWith([]));

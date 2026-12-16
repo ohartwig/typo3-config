@@ -895,6 +895,22 @@ class Config implements ConfigInterface
      * the variable is empty, not a number, or not above zero (0 would mean
      * unlimited to phpredis, which is what this guards against).
      */
+    /**
+     * The idle timeout TYPO3 applies to a session of the given context, in
+     * seconds: [BE|FE][sessionTimeout], at least the cookie's [lifetime]
+     * (UserSessionManager::create() does the same). Core's defaults (BE
+     * 28800, FE 6000) when it is unset or not positive.
+     */
+    private static function sessionIdleTimeout(string $context, int $default): int
+    {
+        $timeout = (int) ($GLOBALS['TYPO3_CONF_VARS'][$context]['sessionTimeout'] ?? 0);
+        if ($timeout <= 0) {
+            $timeout = $default;
+        }
+
+        return max($timeout, (int) ($GLOBALS['TYPO3_CONF_VARS'][$context]['lifetime'] ?? 0));
+    }
+
     private static function positiveSeconds(string $raw, float $default): float
     {
         $raw = trim($raw);
@@ -1070,7 +1086,11 @@ class Config implements ConfigInterface
                 }
             }
 
-            // Sessions
+            // Sessions. sessionLifetime is the key's TTL in Valkey, which
+            // keyvalue-store renews on every write of the session (4.10.1+);
+            // without it the backend's default of 3600 s logged editors out
+            // an hour after login (2026-12-16). It follows the timeout TYPO3
+            // itself checks (UserSessionManager::create()).
             $GLOBALS['TYPO3_CONF_VARS']['SYS']['session'] = [
                 'BE' => [
                     'backend' => KeyValueSessionBackend::class,
@@ -1079,6 +1099,7 @@ class Config implements ConfigInterface
                         'database' => 1,
                         'port' => $redisPort,
                         'persistentConnection' => true,
+                        'sessionLifetime' => self::sessionIdleTimeout('BE', 28800),
                     ], $keyvalueTlsOptions)
                 ],
                 'FE' => [
@@ -1088,6 +1109,7 @@ class Config implements ConfigInterface
                         'database' => 2,
                         'port' => $redisPort,
                         'persistentConnection' => true,
+                        'sessionLifetime' => self::sessionIdleTimeout('FE', 6000),
                     ], $keyvalueTlsOptions)
                 ],
             ];
